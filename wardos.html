@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Nurse Dashboard — Ward-OS (Mobile Ready)</title>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css">
+
+  <style>
+    :root{
+      --bg:#f4fbff;--card:#ffffff;
+      --accent:#0b6efd; 
+      --muted:#6b7280;
+      --danger:#ef4444; --danger-bg: #fef2f2;
+      --success:#10b981; --success-bg: #f0fdf4;
+      --empty:#3b82f6; --empty-bg: #eff6ff;
+      --removed:#9ca3af; --removed-bg: #f3f4f6;
+      --glass: rgba(255,255,255,0.95);
+      --ward-bg: linear-gradient(180deg,#e6f3ff,#ffffff);--radius:14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    body{background:var(--bg); margin:0; color:#111827; overflow-x: hidden;}
+    
+    /* HEADER */
+    header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--card);box-shadow:0 6px 18px rgba(2,6,23,0.06); position:sticky; top:0; z-index:50;}
+    .menu-btn{display:none; background:none; border:none; cursor:pointer; padding:4px;}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:40px;height:40px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:18px}
+    .title{font-size:16px;font-weight:700; line-height: 1.2;}
+    .subtitle{font-size:11px;color:var(--muted)}
+
+    /* LAYOUT CONTAINER */
+    .container{
+      display:grid;
+      grid-template-columns:280px 1fr 380px; /* Desktop Layout */
+      gap:18px;
+      padding:20px;
+      max-width:1600px;
+      margin:0 auto;
+      height: calc(100vh - 70px);
+      box-sizing: border-box;
+    }
+
+    /* SIDEBAR */
+    .sidebar{background:var(--card);padding:18px;border-radius:12px;overflow-y:auto; border:1px solid #f1f5f9;}
+    .ward-list{display:flex;flex-direction:column;gap:10px}
+    .ward{padding:12px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+    .ward:hover{border-color:#e6eefb;background:#fbfdff}
+    .ward.active{background:var(--ward-bg);box-shadow:inset 0 0 0 1px rgba(11,110,253,0.06)}
+
+    /* MAIN CONTENT */
+    .main{display:flex; flex-direction:column; gap:12px; overflow-y:auto; padding-right:4px;}
+    .ward-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap; gap:10px;}
+    .ward-title{font-weight:700;font-size:20px}
+    .controls{display:flex;gap:8px; flex-wrap:wrap;}
+
+    /* BUTTONS */
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:600; font-size:13px;}
+    .btn.secondary{background:#eef6ff;color:var(--accent);border:1px solid #dbeeff}
+    .btn.active-filter{background:var(--accent); color:white; border-color:var(--accent);}
+
+    /* BED GRID */
+    .beds-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(130px,1fr));
+      gap:10px;
+      padding-bottom: 20px;
+    }
+    
+    .bed{
+      background:var(--card);
+      padding:10px;
+      border-radius:10px;
+      box-shadow:0 2px 4px rgba(2,6,23,0.04);
+      cursor:pointer;
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+      min-height: 90px;
+      transition:transform .12s ease;
+      border: 1px solid transparent; 
+      position: relative;
+    }
+    .bed:active{transform:scale(0.98);}
+    .bed .id{font-weight:700; font-size:13px;}
+    .bed .small{font-size:11px;color:var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;}
+    .bed .vitals{align-self:stretch;display:flex;justify-content:space-between;font-size:11px; margin-top: auto;}
+
+    /* STATES */
+    .bed.status-critical{border-left:5px solid var(--danger); background: linear-gradient(135deg, var(--danger-bg), #ffffff);}
+    .bed.status-critical .vitals { color: var(--danger); font-weight:800; }
+    
+    .bed.status-warning{border-left:5px solid #f59e0b; background: linear-gradient(135deg, #fffbeb, #ffffff);}
+    
+    .bed.status-ok{border-left:5px solid var(--success); background: linear-gradient(135deg, var(--success-bg), #ffffff);}
+    .bed.status-ok .vitals { color: #047857; font-weight:600; }
+
+    .bed.status-empty{border-left:5px solid var(--empty); background:linear-gradient(180deg, var(--empty-bg), #fff);}
+    
+    .bed.status-removed{border-left:5px solid var(--removed); background:linear-gradient(180deg, var(--removed-bg), #fff); opacity: 0.8;}
+
+    .bed.alert-flash{animation:flash 1s ease-in-out infinite;}
+    @keyframes flash{
+      0%{box-shadow:0 0 0 rgba(239,68,68,0.0)}
+      50%{box-shadow:0 0 15px rgba(239,68,68,0.5)}
+      100%{box-shadow:0 0 0 rgba(239,68,68,0)}
+    }
+
+    /* RIGHT PANEL */
+    .panel{
+      background:var(--card);
+      padding:20px;
+      border-radius:12px;
+      overflow-y:auto;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      border:1px solid #f1f5f9;
+    }
+    .close-panel-btn { display: none; } /* hidden on desktop */
+
+    .patient-hero{display:flex;gap:12px;align-items:center}
+    .avatar{width:64px;height:64px;border-radius:12px;background:linear-gradient(145deg,#eef6ff,#fff);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent);font-size:20px; flex-shrink: 0;}
+    .patient-info{display:flex;flex-direction:column}
+    .patient-name{font-weight:800;font-size:18px}
+    .patient-meta{color:var(--muted);font-size:13px}
+    .assigned-nurse{font-size:12px; color:var(--accent); font-weight:600; margin-top:2px}
+
+    .vitals-row{display:flex;gap:10px}
+    .vital-card{flex:1;background:#f8fafc;padding:10px;border-radius:10px; text-align: center;}
+    .vital-title{font-size:11px;color:var(--muted); text-transform: uppercase; letter-spacing: 0.5px;}
+    .vital-value{font-weight:800;font-size:20px; margin-top: 4px;}
+
+    .actions{display:grid; grid-template-columns: 1fr 1fr; gap:8px;}
+    .action-btn{padding:12px;border-radius:10px;border:1px solid #e6eefb;background:white;cursor:pointer;font-weight:600; font-size:13px;}
+    .action-btn.primary{background:var(--accent);color:white;border:none}
+    
+    .log{background:#fbfdff;padding:10px;border-radius:8px;flex:1;overflow-y:auto;border:1px dashed #e6eefb; max-height: 200px;}
+    footer.small{font-size:12px;color:var(--muted);padding:8px;text-align:center}
+
+    /* ALERTS & TOASTS */
+    .notif-bell{position:relative;cursor:pointer}
+    .alert-badge{position:absolute;top:-5px;right:-5px;background:var(--danger);color:white;font-size:10px;padding:2px 5px;border-radius:99px;}
+    .toast-wrap{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px;z-index:9999; pointer-events: none;}
+    .toast{background:#fff;border-radius:10px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,0.15);min-width:260px;border-left:6px solid var(--danger); pointer-events: auto;}
+    .toast.success{border-left:6px solid var(--success)}
+    .notif-panel{position:absolute;top:50px;right:-10px;width:300px;background:var(--card);border-radius:10px;padding:12px;box-shadow:0 10px 40px rgba(0,0,0,0.2);display:none; z-index: 200;}
+    .notif-panel.open{display:block}
+
+    /* === MOBILE OPTIMIZATION === */
+    @media (max-width: 1024px) {
+      .container { grid-template-columns: 1fr; padding: 10px; display: block; height: auto; }
+      
+      /* Header Changes */
+      .menu-btn { display: block; }
+      header { justify-content: space-between; padding: 10px 15px; }
+      .brand .subtitle { display: none; }
+      
+      /* Sidebar: Off-canvas drawer */
+      .sidebar {
+        position: fixed; top: 0; left: -100%; width: 280px; height: 100vh;
+        z-index: 1000; transition: 0.3s ease; box-shadow: 10px 0 30px rgba(0,0,0,0.1);
+        border-radius: 0;
+      }
+      .sidebar.open { left: 0; }
+      .overlay {
+        position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.4);
+        z-index: 900; display: none; backdrop-filter: blur(2px);
+      }
+      .overlay.open { display: block; }
+
+      /* Main Content */
+      .main { min-height: 85vh; padding-bottom: 80px; }
+      .beds-grid { grid-template-columns: repeat(auto-fill, minmax(45%, 1fr)); }
+
+      /* Right Panel: Bottom Sheet */
+      .panel {
+        position: fixed; bottom: -100%; left: 0; width: 100%; height: 85vh;
+        z-index: 2000; transition: bottom 0.3s cubic-bezier(0.1, 0.7, 0.1, 1);
+        border-radius: 20px 20px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.2);
+        box-sizing: border-box;
+      }
+      .panel.open { bottom: 0; }
+      
+      /* Close button for mobile panel */
+      .close-panel-btn {
+        display: block; position: absolute; top: 15px; right: 15px;
+        background: #f1f5f9; border: none; width: 32px; height: 32px;
+        border-radius: 50%; font-size: 20px; line-height: 32px; cursor: pointer;
+      }
+      
+      .toast-wrap { bottom: 80px; right: 10px; left: 10px; align-items: center; }
+      .toast { width: 90%; }
+      .controls { overflow-x: auto; padding-bottom: 5px; -webkit-overflow-scrolling: touch; }
+      .controls button { white-space: nowrap; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="overlay" id="overlay"></div>
+
+  <header>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button class="menu-btn" id="menu-toggle">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+      </button>
+      <div class="brand">
+        <div class="logo">+</div>
+        <div>
+          <div class="title">Ward-OS</div>
+          <div class="subtitle">Nurse Dashboard</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:14px">
+      <div style="font-size:11px; display:none;">MQTT: <span id="mqtt-status">...</span></div>
+
+      <div class="notif-bell" id="notif-bell">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 22c1.1 0 1.99-.9 1.99-2H10c0 1.1.9 2 2 2z" fill="currentColor"></path><path d="M18 16v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 00-3 0v.68C7.63 5.36 6 7.92 6 11v5l-1.99 2H20l-2-2z" fill="currentColor"></path></svg>
+        <div class="alert-badge" id="alert-count" style="display:none">0</div>
+
+        <div class="notif-panel" id="notif-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-weight:800">Alerts</div>
+            <div style="font-size:12px;color:var(--muted)"><button class="btn secondary" id="clear-alerts">Clear</button></div>
+          </div>
+          <div id="notif-list" style="max-height:200px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    
+    <aside class="sidebar" id="sidebar">
+      <h3 style="margin:0 0 12px 0; display:flex; justify-content:space-between;">
+        Wards 
+        <span style="font-size:12px; font-weight:400; color:var(--muted); cursor:pointer;" onclick="toggleSidebar()">✕</span>
+      </h3>
+      <div class="ward-list" id="ward-list"></div>
+      <hr style="margin:12px 0">
+      <div style="font-size:13px;color:var(--muted)">Config</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn" id="simulate-btn" style="flex:1">Simulate</button>
+        <button class="btn secondary" id="stop-sim-btn" style="flex:1">Stop</button>
+      </div>
+      <div style="margin-top:12px;font-size:11px;color:var(--muted)">MQTT: <span id="mqtt-status-sidebar">--</span></div>
+      <div style="margin-top:8px"><button class="btn secondary" id="retry-mqtt" style="width:100%">Reconnect</button></div>
+    </aside>
+
+    <main class="main">
+      <div class="ward-header">
+        <div>
+          <div class="ward-title" id="main-ward-title">Ward 1</div>
+          <div class="subtitle" id="ward-sub">100 beds · General</div>
+        </div>
+        <div class="controls">
+          <button class="btn secondary" id="filter-unassigned">Empty</button>
+          <button class="btn secondary" id="filter-alerts">Alerts</button>
+          <button class="btn" id="refresh-btn">All</button>
+        </div>
+      </div>
+
+      <div class="beds-grid" id="beds-grid"></div>
+    </main>
+
+    <aside class="panel" id="patient-panel">
+      <button class="close-panel-btn" onclick="closePanel()">×</button>
+      
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800">Patient Details</div>
+        <div style="font-size:12px;color:var(--muted)" id="last-update">--</div>
+      </div>
+
+      <div class="patient-hero" id="patient-hero">
+        <div class="avatar" id="patient-avatar">--</div>
+        <div class="patient-info">
+          <div class="patient-name" id="patient-name">No selection</div>
+          <div class="patient-meta" id="patient-meta">Tap a bed</div>
+          <div class="assigned-nurse" id="patient-nurse"></div>
+        </div>
+      </div>
+
+      <div class="vitals-row">
+        <div class="vital-card"><div class="vital-title">HR (bpm)</div><div class="vital-value" id="v-hr">--</div></div>
+        <div class="vital-card"><div class="vital-title">SpO₂ (%)</div><div class="vital-value" id="v-spo2">--</div></div>
+        <div class="vital-card"><div class="vital-title">Temp (°F)</div><div class="vital-value" id="v-temp">--</div></div>
+      </div>
+
+      <div style="font-weight:700;margin-top:8px">Actions</div>
+      <div class="actions">
+        <button class="action-btn primary" id="btn-mark-critical">Critical</button>
+        <button class="action-btn" id="btn-give-med">Meds</button>
+        <button class="action-btn" id="btn-add-note">Note</button>
+        <button class="action-btn" id="btn-assign-nurse">Nurse</button>
+        <button class="action-btn" id="btn-req-doc">Doctor</button>
+        <button class="action-btn" id="btn-export-csv">CSV</button>
+        <button class="action-btn" id="btn-discharge" style="color:var(--danger);border-color:#fee2e2;grid-column:1/-1">Discharge Patient</button>
+      </div>
+
+      <div style="font-weight:700;margin-top:8px">Log</div>
+      <div class="log" id="log">No events yet.</div>
+    </aside>
+  </div>
+
+  <audio id="alarm-sound" src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=" preload="auto"></audio>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <script>
+  /***********************************************
+   * Ward Dashboard — Mobile Optimized
+   ***********************************************/
+
+  const MQTT_CFG = { host: '10.232.216.220', port: 9001, topic: 'wearable/data' };
+  const WARD_COUNT = 1;            
+  const BEDS_PER_WARD = 100;
+  const ALERT_THRESHOLDS = { hr_high: 140, spo2_low: 88 };
+
+  const state = { patients: {}, selected: null, mqttConnected: false, alerts: [], sim: null, filter: 'all' };
+
+  // === IndexedDB ===
+  const IDB_NAME = 'ward_dashboard_db';
+  const IDB_STORE = 'readings';
+  function idbOpen(){ return new Promise((res,rej) => { const r = indexedDB.open(IDB_NAME, 1); r.onupgradeneeded = (e) => { const db = e.target.result; if(!db.objectStoreNames.contains(IDB_STORE)){ const os = db.createObjectStore(IDB_STORE, { keyPath: 'id', autoIncrement:true }); os.createIndex('key', 'key', { unique:false }); os.createIndex('ts', 'ts', { unique:false }); } }; r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }); }
+  async function idbAdd(key, obj){ const db = await idbOpen(); return new Promise((res,rej)=>{ const tx = db.transaction(IDB_STORE, 'readwrite'); const store = tx.objectStore(IDB_STORE); const req = store.add({ key, ts: Date.now(), payload: obj }); req.onsuccess = (e) => res(e.target.result); req.onerror = (e) => rej(e.target.error); }); }
+  async function idbGetAllForKey(key){ const db = await idbOpen(); return new Promise((res,rej)=>{ const tx = db.transaction(IDB_STORE, 'readonly'); const store = tx.objectStore(IDB_STORE); const idx = store.index('key'); const req = idx.getAll(key); req.onsuccess = ()=> res(req.result || []); req.onerror = ()=> rej(req.error); }); }
+
+  // === UI Helpers ===
+  function initWards(){
+    const list = document.getElementById('ward-list');
+    list.innerHTML = '';
+    for(let w=1; w<=WARD_COUNT; w++){
+      const el = document.createElement('div');
+      el.className = 'ward' + (w===1 ? ' active' : '');
+      el.dataset.ward = w;
+      el.innerHTML = `<div style="font-weight:700">Ward ${w}</div><div class="small">${BEDS_PER_WARD} beds</div>`;
+      el.onclick = ()=> switchWard(w);
+      list.appendChild(el);
+    }
+    switchWard(1);
+  }
+
+  function switchWard(w){
+    document.querySelectorAll('.ward').forEach(n => n.classList.toggle('active', Number(n.dataset.ward)===w));
+    document.getElementById('main-ward-title').textContent = `Ward ${w}`;
+    renderBeds(w);
+    if(window.innerWidth < 1024) toggleSidebar(false); // Close menu on mobile after selection
+  }
+
+  function statusClassFor(data){
+    if(!data) return 'status-empty';
+    if(data.forceCritical) return 'status-critical';
+    if(data.status === 'removed') return 'status-removed';
+    if(data.status === 'empty') return 'status-empty';
+    
+    const hrNum = Number(data.hr);
+    const spo2Num = Number(data.spo2);
+    if(!isNaN(hrNum) && hrNum >= ALERT_THRESHOLDS.hr_high) return 'status-critical';
+    if(!isNaN(spo2Num) && spo2Num <= ALERT_THRESHOLDS.spo2_low) return 'status-warning';
+
+    if((data.hr !== undefined && data.hr !== '--' && !isNaN(hrNum)) || (data.spo2 !== undefined && data.spo2 !== '--' && !isNaN(spo2Num))) return 'status-ok';
+    return 'status-empty';
+  }
+
+  function renderBeds(wardId){
+    const grid = document.getElementById('beds-grid');
+    grid.innerHTML = '';
+    let shownCount = 0;
+
+    for(let b=1;b<=BEDS_PER_WARD;b++){
+      const key = `${wardId}-${b}`;
+      const data = state.patients[key] || null;
+      const cls = data ? statusClassFor(data) : 'status-empty';
+
+      if(state.filter === 'unassigned' && (cls !== 'status-empty' && cls !== 'status-removed')) continue;
+      if(state.filter === 'alerts' && (cls !== 'status-critical')) continue;
+
+      shownCount++;
+      const bed = document.createElement('div');
+      bed.className = 'bed ' + cls;
+      bed.dataset.key = key;
+
+      const nameDisplay = data ? (data.name || `Bed ${b}`) : 'Empty';
+      const hrDisplay = data ? (data.hr === 'band removed' ? 'Rem' : (data.hr && data.hr !== '--' ? data.hr : '--')) : '--';
+      const spo2Display = data ? (data.spo2 === 'band removed' ? 'Rem' : (data.spo2 && data.spo2 !== '--' ? data.spo2 : '--')) : '--';
+
+      bed.innerHTML = `
+        <div style="display:flex;justify-content:space-between;width:100%"><div class="id">B${b}</div><div class="small">#${b}</div></div>
+        <div class="small" style="font-weight:600">${nameDisplay}</div>
+        <div class="vitals">
+          <div>HR ${hrDisplay}</div>
+          <div>O₂ ${spo2Display}</div>
+        </div>
+      `;
+      bed.onclick = ()=> selectBed(key, wardId, b);
+      grid.appendChild(bed);
+    }
+    if(shownCount === 0) grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">No beds match.</div>`;
+  }
+
+  function setFilter(mode){
+    state.filter = mode;
+    document.getElementById('filter-unassigned').className = mode === 'unassigned' ? 'btn' : 'btn secondary';
+    document.getElementById('filter-alerts').className = mode === 'alerts' ? 'btn' : 'btn secondary';
+    document.getElementById('refresh-btn').className = mode === 'all' ? 'btn' : 'btn secondary';
+    renderBeds(1);
+  }
+
+  function selectBed(key, wardId, bedNo){
+    const data = state.patients[key] || {name:'Empty Bed', notes:'', status:'unassigned'};
+    state.selected = key;
+    document.getElementById('patient-avatar').textContent = (data.name && data.name !== 'Empty Bed' && data.name.split(' ').map(s=>s[0]).slice(0,2).join('')) || '--';
+    document.getElementById('patient-name').textContent = data.name || `Bed ${bedNo}`;
+    document.getElementById('patient-meta').textContent = `Ward ${wardId} · Bed ${bedNo}`;
+    document.getElementById('patient-nurse').textContent = data.nurse ? `Nurse: ${data.nurse}` : 'No nurse';
+
+    document.getElementById('v-hr').textContent = (data.hr === 'band removed') ? 'Rem' : (data.hr? data.hr : '--');
+    document.getElementById('v-spo2').textContent = (data.spo2 === 'band removed') ? 'Rem' : (data.spo2? data.spo2 : '--');
+    document.getElementById('v-temp').textContent = (data.temp === 'band removed') ? 'Rem' : (data.temp? data.temp : '--');
+
+    document.querySelectorAll('.bed').forEach(el=>el.style.boxShadow='0 2px 4px rgba(2,6,23,0.04)');
+    const el = document.querySelector(`.bed[data-key='${key}']`);
+    if(el) el.style.boxShadow = '0 0 0 3px var(--accent)';
+
+    // Open Bottom Sheet on Mobile
+    if(window.innerWidth < 1024) {
+      document.getElementById('patient-panel').classList.add('open');
+      document.getElementById('overlay').classList.add('open');
+    }
+  }
+
+  function closePanel() {
+    document.getElementById('patient-panel').classList.remove('open');
+    document.getElementById('overlay').classList.remove('open');
+  }
+
+  // Mobile Menu Logic
+  const overlay = document.getElementById('overlay');
+  const sidebar = document.getElementById('sidebar');
+  
+  function toggleSidebar(force) {
+    const isOpen = sidebar.classList.contains('open');
+    if(force !== undefined && force === isOpen) return; 
+    
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('open');
+    
+    // If opening sidebar, make sure panel is closed to avoid stacking
+    if(sidebar.classList.contains('open')) document.getElementById('patient-panel').classList.remove('open');
+  }
+
+  document.getElementById('menu-toggle').onclick = () => toggleSidebar();
+  overlay.onclick = () => {
+    sidebar.classList.remove('open');
+    document.getElementById('patient-panel').classList.remove('open');
+    overlay.classList.remove('open');
+  }
+
+  function addLog(msg){
+    const l = document.getElementById('log');
+    const t = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    l.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:4px 0;border-bottom:1px solid #eee"><strong>${t}</strong> ${msg}</div>` + l.innerHTML;
+  }
+
+  // Alerts
+  function updateAlertBadge(){
+    const cnt = state.alerts.length;
+    const badge = document.getElementById('alert-count');
+    if(cnt>0){ badge.style.display='block'; badge.textContent = cnt; } else { badge.style.display='none'; }
+  }
+
+  function renderAlerts(){
+    const list = document.getElementById('notif-list');
+    list.innerHTML = '';
+    state.alerts.forEach(a=>{
+      const div = document.createElement('div');
+      div.className = 'notif-item';
+      div.innerHTML = `<div style="font-weight:700">W${a.ward} B${a.bed}</div><div style="font-size:11px;color:var(--muted)">${a.reason}</div>`;
+      div.onclick = ()=> { selectBed(a.key,a.ward,a.bed); document.getElementById('notif-panel').classList.remove('open'); };
+      list.appendChild(div);
+    });
+    updateAlertBadge();
+  }
+
+  function showToast(msg, type='alert'){
+    let wrap = document.getElementById('toast-wrap');
+    if(!wrap){ wrap = document.createElement('div'); wrap.id='toast-wrap'; wrap.className='toast-wrap'; document.body.appendChild(wrap); }
+    const el = document.createElement('div'); el.className = type === 'success' ? 'toast success' : 'toast';
+    
+    if(typeof msg === 'object') {
+       el.innerHTML = `<div style="font-weight:800">Alert: Bed ${msg.bed}</div><div style="font-size:13px;color:var(--muted)">${msg.reason}</div>`;
+    } else {
+       el.innerHTML = `<div style="font-weight:800">${type=='success'?'Success':'Info'}</div><div style="font-size:13px;color:var(--muted)">${msg}</div>`;
+    }
+    wrap.prepend(el);
+    setTimeout(()=>{ el.style.opacity=0; el.style.transform='translateY(10px)'; setTimeout(()=>el.remove(),400); },4000);
+  }
+
+  function triggerAlert(key, ward, bed, data, reason){
+    const obj = { id:'a'+Date.now(), key, ward, bed, data, reason, time: new Date() };
+    state.alerts.unshift(obj);
+    renderAlerts();
+    showToast(obj);
+    try{ document.getElementById('alarm-sound').play(); } catch(e){}
+    const el = document.querySelector(`.bed[data-key='${key}']`);
+    if(el) { el.classList.remove('alert-flash'); void el.offsetWidth; el.classList.add('alert-flash'); }
+    addLog(`ALERT Bed ${bed}: ${reason}`);
+  }
+
+  // === ACTIONS ===
+  function getCurrentPatient(){ if(!state.selected) return null; return state.patients[state.selected] || null; }
+
+  document.getElementById('btn-mark-critical').onclick = () => {
+    const p = getCurrentPatient(); if(!p) return;
+    p.forceCritical = true; renderBeds(1); selectBed(state.selected, 1, state.selected.split('-')[1]);
+  };
+  document.getElementById('btn-give-med').onclick = () => {
+    const p = getCurrentPatient(); if(!p) return;
+    const med = prompt("Medicine name:"); if(med){ addLog(`Given ${med}`); showToast(`Given ${med}`, 'success'); }
+  };
+  document.getElementById('btn-add-note').onclick = () => {
+    const p = getCurrentPatient(); if(!p) return;
+    const note = prompt("Note:"); if(note) addLog(`Note: ${note}`);
+  };
+  document.getElementById('btn-assign-nurse').onclick = () => {
+    const p = getCurrentPatient(); if(!p) return;
+    const name = prompt("Nurse Name:", p.nurse || "");
+    if(name){ p.nurse = name; state.patients[state.selected] = p; addLog(`Assigned ${name}`); selectBed(state.selected, 1, state.selected.split('-')[1]); }
+  };
+  document.getElementById('btn-req-doc').onclick = () => {
+    if(!state.selected) return; addLog(`Doctor requested`); showToast(`Doctor Paged`, 'success');
+  };
+  document.getElementById('btn-export-csv').onclick = async () => {
+    const bedKey = state.selected || '1-1';
+    const rows = await idbGetAllForKey(bedKey);
+    if(!rows.length){ showToast('No data', 'alert'); return; }
+    const lines = [['ts','hr','spo2','temp']];
+    for(const r of rows){ const obj = r.payload||{}; lines.push([new Date(r.ts).toISOString(), obj.hr, obj.spo2, obj.temp]); }
+    const csv = lines.map(l=>l.join(',')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=`bed_${bedKey}.csv`; a.click();
+  };
+  document.getElementById('btn-discharge').onclick = () => {
+    const p = getCurrentPatient(); if(!p) return;
+    if(confirm(`Discharge Bed ${state.selected}?`)){ delete state.patients[state.selected]; renderBeds(1); closePanel(); showToast(`Discharged`, 'success'); }
+  };
+
+  // === MQTT ===
+  let client = null;
+  function connectMqtt(){
+    try{
+      const url = `ws://${MQTT_CFG.host}:${MQTT_CFG.port}`;
+      document.getElementById('mqtt-status').textContent = '...';
+      document.getElementById('mqtt-status-sidebar').textContent = 'Connecting...';
+      client = mqtt.connect(url, { clientId: 'dash-'+Math.random().toString(16).slice(2), reconnectPeriod:2000 });
+      client.on('connect', ()=> { 
+        state.mqttConnected = true; 
+        document.getElementById('mqtt-status').textContent = 'OK';
+        document.getElementById('mqtt-status-sidebar').textContent = 'Connected';
+        client.subscribe(MQTT_CFG.topic); 
+      });
+      client.on('message', (t, p) => handleMqttMessage(t, p.toString()));
+    }catch(e){ console.error(e); }
+  }
+
+  async function handleMqttMessage(topic, payloadStr){
+    let data; try{ data = JSON.parse(payloadStr); }catch(e){ return; }
+    function looksRemoved(val){ const s = String(val).toUpperCase(); return s.includes('REM') || s.includes('N/A'); }
+
+    const isBandRemoved = looksRemoved(data.hr) || looksRemoved(data.spo2);
+    const key = `1-1`; // Demo fixed mapping
+    const existing = state.patients[key] || {};
+    const patientName = data.name || existing.name || `Patient (Bed 1)`;
+
+    const patient = {
+      ...existing, name: patientName,
+      hr: isBandRemoved ? 'band removed' : data.hr,
+      spo2: isBandRemoved ? 'band removed' : data.spo2,
+      temp: isBandRemoved ? 'band removed' : data.temp,
+      status: isBandRemoved ? 'removed' : 'ok',
+      _updated: new Date()
+    };
+
+    state.patients[key] = patient;
+    await idbAdd(key, { hr: patient.hr, spo2: patient.spo2, temp: patient.temp });
+
+    let isCritical=false;
+    if(!isBandRemoved && Number(patient.hr) >= ALERT_THRESHOLDS.hr_high) isCritical=true;
+    if(!isBandRemoved && Number(patient.spo2) <= ALERT_THRESHOLDS.spo2_low) isCritical=true;
+
+    if(isCritical) triggerAlert(key, 1, 1, patient, "Vitals Critical");
+    renderBeds(1);
+    if(state.selected === key) selectBed(key, 1, 1);
+  }
+
+  // Simulation
+  function startSimulation(){
+    if(state.sim) return;
+    state.sim = setInterval(()=> {
+      const sample = { hr: Math.floor(Math.random()*60)+60, spo2: Math.floor(Math.random()*8)+92, temp: 98.6 };
+      if(Math.random() > 0.5) sample.name = "Demo Patient";
+      handleMqttMessage(MQTT_CFG.topic, JSON.stringify(sample));
+    }, 1200);
+  }
+  function stopSimulation(){ if(state.sim){ clearInterval(state.sim); state.sim=null; } }
+
+  // Listeners
+  document.getElementById('simulate-btn').onclick = ()=> startSimulation();
+  document.getElementById('stop-sim-btn').onclick = ()=> stopSimulation();
+  document.getElementById('retry-mqtt').onclick = ()=> { if(client) client.end(true); connectMqtt(); };
+  document.getElementById('notif-bell').onclick = ()=> document.getElementById('notif-panel').classList.toggle('open');
+  document.getElementById('clear-alerts').onclick = ()=> { state.alerts = []; renderAlerts(); updateAlertBadge(); };
+  
+  document.getElementById('filter-unassigned').onclick = ()=> setFilter('unassigned');
+  document.getElementById('filter-alerts').onclick = ()=> setFilter('alerts');
+  document.getElementById('refresh-btn').onclick = ()=> setFilter('all');
+
+  initWards();
+  renderBeds(1);
+  connectMqtt();
+  </script>
+</body>
+</html>
